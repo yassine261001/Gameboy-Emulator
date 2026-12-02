@@ -6,6 +6,14 @@ const SUBTRACT_FLAG_BYTE_POSITION: u8 = 6;
 const HALF_CARRY_FLAG_BYTE_POSITION: u8 = 5;
 const CARRY_FLAG_BYTE_POSITION: u8 = 4;
 
+// CPU
+pub struct CPU {
+    registers: Registers,   // A,B,C,D,E,F,H,L
+    pc: u16,                // program counter
+    sp: u16,                // stack pointer
+    bus: MemoryBus,         // memory goes through here
+}
+
 // 8-bit registers
 pub struct Registers {
     a: u8,
@@ -52,7 +60,7 @@ impl Registers {
 
     fn split_de(&mut self, value: u16) {
         self.d = ((value & 0xFF00) >> 8) as u8;
-        self.f = (value & 0x00FF) as u8;
+        self.e = (value & 0x00FF) as u8;
     }
 
     fn get_hl(&self) -> u16 {
@@ -201,7 +209,7 @@ impl CPU {
     fn add(&mut self, value: u8) -> u8 {
         let (new_value, did_overflow) = self.registers.a.overflowing_add(value);
         self.registers.f.zero = new_value == 0;
-        self.regiters.f.subtract = false;
+        self.registers.f.subtract = false;
         self.registers.f.carry = did_overflow;
         self.registers.f.half_carry = (self.registers.a & 0xF) + (value & 0xF) > 0xF;
         new_value
@@ -212,7 +220,7 @@ impl CPU {
         self.registers.f.zero = new_value == 0;
         self.registers.f.subtract = true;
         self.registers.f.carry = did_overflow;
-        self.registers.f.half_carry = (self.registeres.a & 0xF) + (value & 0xF);
+        self.registers.f.half_carry = (self.registers.a & 0xF) < (value & 0xF);
         new_value
     }
 }
