@@ -1,13 +1,8 @@
-#![allow(dead_code)]
+use crate::registers::Registers;
+use crate::bus::MemoryBus;
+use crate::instructions::{ArithmeticTarget, Instruction};
 
 // Custom made CPU "Sharp LR35902" aka "SM83"
-
-// F-Register positions
-const ZERO_FLAG_BYTE_POSITION: u8 = 7;
-const SUBTRACT_FLAG_BYTE_POSITION: u8 = 6;
-const HALF_CARRY_FLAG_BYTE_POSITION: u8 = 5;
-const CARRY_FLAG_BYTE_POSITION: u8 = 4;
-
 // CPU
 pub struct CPU {
     registers: Registers,   // A,B,C,D,E,F,H,L
@@ -16,124 +11,7 @@ pub struct CPU {
     bus: MemoryBus,         // memory goes through here
 }
 
-// memory bus
-struct MemoryBus {
-    memory: [u8; 0x10000],  // full 64KB address space
-}
-
-impl MemoryBus {
-    fn read_byte(&self, address: u16) -> u8 {
-        self.memory[address as usize]
-    }
-
-    fn write_byte(&mut self, address: u16, value: u8) {
-        self.memory[address as usize] = value;
-    }
-}
-
-// 8-bit registers
-pub struct Registers {
-    a: u8,
-    b: u8,
-    c: u8,
-    d: u8,
-    e: u8,
-    f: FlagsRegister,
-    h: u8,
-    l: u8,
-}
-
-// flags register (lower 8 bits of AF => z, n, h, c)
-#[derive(Clone, Copy)]
-struct FlagsRegister {
-    zero: bool,       // Bit 7, z
-    subtract: bool,   // Bit 6, n
-    half_carry: bool, // Bit 5, h
-    carry: bool,      // Bit 4, c
-}
-
-// combine and split registers
-impl Registers {
-    fn get_af(&self) -> u16{
-        (self.a as u16) << 8 | u8::from(self.f) as u16
-    }
-
-    fn split_af(&mut self, value: u16) {
-        self.a = ((value & 0xFF00) >> 8) as u8;
-        self.f = FlagsRegister::from((value & 0xF0) as u8); // flag, lower 4 bits are always '0', used 0x0F0
-    }
-
-    fn get_bc(&self) -> u16 {
-        (self.b as u16) << 8 | self.c as u16
-    }
-
-    fn split_bc(&mut self, value: u16) {
-        self.b = ((value & 0xFF00) >> 8) as u8;
-        self.c = (value & 0x00FF) as u8;
-    }
-
-    fn get_de(&self) -> u16 {
-        (self.d as u16) << 8 | self.e as u16
-    }
-
-    fn split_de(&mut self, value: u16) {
-        self.d = ((value & 0xFF00) >> 8) as u8;
-        self.e = (value & 0x00FF) as u8;
-    }
-
-    fn get_hl(&self) -> u16 {
-        (self.h as u16) << 8 | self.l as u16
-    }
-
-    fn split_hl(&mut self, value: u16) {
-        self.h = ((value & 0xFF00) >> 8) as u8;
-        self.l = (value & 0x00FF) as u8;
-    }
-}
-
-// Convert register into 8-Bit number and back
-
-// struct -> byte
-impl std::convert::From<FlagsRegister> for u8 {
-    fn from(flag: FlagsRegister) -> u8 {
-        (if flag.zero { 1 } else { 0 } << ZERO_FLAG_BYTE_POSITION)
-            | (if flag.subtract { 1 } else { 0 } << SUBTRACT_FLAG_BYTE_POSITION)
-            | (if flag.half_carry { 1 } else { 0 } << HALF_CARRY_FLAG_BYTE_POSITION)
-            | (if flag.carry { 1 } else { 0 } << CARRY_FLAG_BYTE_POSITION)
-    }
-}
-
-// byte -> struct
-impl std::convert::From<u8> for FlagsRegister {
-    fn from(byte: u8) -> Self {
-        let zero = ((byte >> ZERO_FLAG_BYTE_POSITION) & 0b1) != 0;
-        let subtract = ((byte >> SUBTRACT_FLAG_BYTE_POSITION) & 0b1) != 0;
-        let half_carry = ((byte >> HALF_CARRY_FLAG_BYTE_POSITION) & 0b1) != 0;
-        let carry = ((byte >> CARRY_FLAG_BYTE_POSITION) & 0b1) != 0;
-
-        FlagsRegister {
-            zero,
-            subtract,
-            half_carry,
-            carry,
-        }
-    }
-}
-
-// CPU SM83 instruction set
-
-enum Instruction {
-    ADD(ArithmeticTarget), // ADD A, r8 | ADD A, [HL] | ADD A, n8
-    SUB(ArithmeticTarget), // SUB A, r8 | SUB A, [HL] | SUB A, n8
-    ADC(ArithmeticTarget), // ADC A, r8 | ADC A, [HL] | ADC A, n8
-    SBC(ArithmeticTarget), // SBC A, r8 | SBC A, [HL] | SBC A, n8
-}
-
-enum ArithmeticTarget {
-    A, B, C, D, E, H, L,
-    HL, // memory at address HL
-    N8, // n8: next byte after opcode
-}
+// ----------------- Executing CPU instructions -----------------//
 
 impl CPU {
     fn execute(&mut self, instruction: Instruction) {
@@ -157,8 +35,27 @@ impl CPU {
                 let value = self.read_target(target);
                 self.registers.a = self.sbc(value); 
             }
+
+            Instruction::CP(target) => {
+                let value = self.read_target(target);
+                self.cp(value);
+            }
+
+            Instruction::DEC(target) => {
+                let value = self.read_target(target);
+                let result = self.dec(value);
+                self.write_target(target, result);
+            }
+
+            Instruction::INC(target) => {
+                let value = self.read_target(target);
+                let result = self.inc(value);
+                self.write_target(target, result);
+            }
         }
     }
+
+// ----------------- Read and Write Register values -----------------//
 
     // read 8-bit value an instruction works with
     fn read_target(&mut self, target: ArithmeticTarget) -> u8 {
@@ -175,13 +72,31 @@ impl CPU {
         }
     }
 
+    // write 8-bit value back to target (neede for INC and DEC)
+    fn write_target(&mut self, target: ArithmeticTarget, value: u8) {
+        match target {
+            ArithmeticTarget::A => self.registers.a = value,
+            ArithmeticTarget::B => self.registers.b = value,
+            ArithmeticTarget::C => self.registers.c = value,
+            ArithmeticTarget::D => self.registers.d = value,
+            ArithmeticTarget::E => self.registers.e = value,
+            ArithmeticTarget::H => self.registers.h = value,
+            ArithmeticTarget::L => self.registers.l = value,
+            ArithmeticTarget::HL => self.bus.write_byte(self.registers.get_hl(), value),
+            ArithmeticTarget::N8 => panic!("can't write to an immediate value"),
+        }
+    }
+
     fn read_next_byte(&mut self) -> u8 {
         let byte = self.bus.read_byte(self.pc);
         self.pc = self.pc.wrapping_add(1);
         byte
     }
 
-    // ADD instruction logic
+
+//----------------- Instruction logic -----------------//
+
+    // ADD, add value to A
     fn add(&mut self, value: u8) -> u8 {
         let (new_value, did_overflow) = self.registers.a.overflowing_add(value);
         self.registers.f.zero = new_value == 0;
@@ -191,7 +106,7 @@ impl CPU {
         new_value
     }
 
-    // SUB instruction logic
+    // SUB, subtract value from A
     fn sub(&mut self, value: u8) -> u8 {
         let (new_value, did_overflow) = self.registers.a.overflowing_sub(value);
         self.registers.f.zero = new_value == 0;
@@ -201,7 +116,7 @@ impl CPU {
         new_value
     }
 
-    // ADC instruction logic
+    // ADC, add value plus carry flag to A
     fn adc(&mut self, value: u8) -> u8 {
         let carry = self.registers.f.carry as u8;
         let a = self.registers.a;
@@ -217,7 +132,7 @@ impl CPU {
         result
     }
 
-    // SBC instruction logic
+    // SBC, subtract value and the carry flag from A
     fn sbc(&mut self, value: u8) -> u8 {
         let carry = self.registers.f.carry as u8;
         let a = self.registers.a;
@@ -230,6 +145,29 @@ impl CPU {
         self.registers.f.carry = overflow1 || overflow2;
         self.registers.f.half_carry = (a & 0xF) < (value & 0xF) + carry;
 
+        result
+    }
+
+    // CP, compare A to value, like SUB but only sets flags accordingly
+    fn cp(&mut self, value: u8) {
+        let _ = self.sub(value);
+    }
+
+    // DEC, decrements the value by 1
+    fn dec(&mut self, value: u8) -> u8 {
+        let result = value.wrapping_sub(1);
+        self.registers.f.zero = result == 0;
+        self.registers.f.subtract = true;
+        self.registers.f.half_carry = (value & 0xF) == 0x0;
+        result
+    }
+
+    // INC, increments the value by 1
+    fn inc(&mut self, value: u8) -> u8 {
+        let result = value.wrapping_add(1);
+        self.registers.f.zero = result == 0;
+        self.registers.f.subtract = false;
+        self.registers.f.half_carry = (value & 0xF) == 0xF;
         result
     }
 }
