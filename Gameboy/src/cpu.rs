@@ -123,14 +123,16 @@ impl std::convert::From<u8> for FlagsRegister {
 // CPU SM83 instruction set
 
 enum Instruction {
-    ADD(ArithmeticTarget), // ADD A, r8
-    SUB(ArithmeticTarget), // SUB A, r8
+    ADD(ArithmeticTarget), // ADD A, r8 | ADD A, [HL] | ADD A, n8
+    SUB(ArithmeticTarget), // SUB A, r8 | SUB A, [HL] | SUB A, n8
+    ADC(ArithmeticTarget), // ADC A, r8 | ADC A, [HL] | ADC A, n8
+    SBC(ArithmeticTarget), // SBC A, r8 | SBC A, [HL] | SBC A, n8
 }
 
 enum ArithmeticTarget {
     A, B, C, D, E, H, L,
     HL, // memory at address HL
-    D8, // n8: next byte after opcode
+    N8, // n8: next byte after opcode
 }
 
 impl CPU {
@@ -143,8 +145,18 @@ impl CPU {
 
             Instruction::SUB(target) => {
                 let value = self.read_target(target);
-                self.registers.a = self.subtract(value);
+                self.registers.a = self.sub(value);
             },
+
+            Instruction::ADC(target) => {
+                let value = self.read_target(target);
+                self.registers.a = self.adc(value);
+            }
+
+            Instruction::SBC(target) => {
+                let value = self.read_target(target);
+                self.registers.a = self.sbc(value); 
+            }
         }
     }
 
@@ -159,7 +171,7 @@ impl CPU {
             ArithmeticTarget::H => self.registers.h,
             ArithmeticTarget::L => self.registers.l,
             ArithmeticTarget::HL => self.bus.read_byte(self.registers.get_hl()),
-            ArithmeticTarget::D8 => self.read_next_byte(),
+            ArithmeticTarget::N8 => self.read_next_byte(),
         }
     }
 
@@ -169,7 +181,7 @@ impl CPU {
         byte
     }
 
-    // add instruction logic
+    // ADD instruction logic
     fn add(&mut self, value: u8) -> u8 {
         let (new_value, did_overflow) = self.registers.a.overflowing_add(value);
         self.registers.f.zero = new_value == 0;
@@ -179,13 +191,45 @@ impl CPU {
         new_value
     }
 
-    // subtract instruction logic
-    fn subtract(&mut self, value: u8) -> u8 {
+    // SUB instruction logic
+    fn sub(&mut self, value: u8) -> u8 {
         let (new_value, did_overflow) = self.registers.a.overflowing_sub(value);
         self.registers.f.zero = new_value == 0;
         self.registers.f.subtract = true;
         self.registers.f.carry = did_overflow;
         self.registers.f.half_carry = (self.registers.a & 0xF) < (value & 0xF);
         new_value
+    }
+
+    // ADC instruction logic
+    fn adc(&mut self, value: u8) -> u8 {
+        let carry = self.registers.f.carry as u8;
+        let a = self.registers.a;
+
+        let (temp, overflow1) = a.overflowing_add(value);
+        let (result, overflow2) = temp.overflowing_add(carry);
+
+        self.registers.f.zero = result == 0;
+        self.registers.f.subtract = false;
+        self.registers.f.carry = overflow1 || overflow2;
+        self.registers.f.half_carry = (a & 0xF) + (value & 0xF) + carry > 0xF;
+
+        result
+    }
+
+    // SBC instruction logic
+    fn sbc(&mut self, value: u8) -> u8 {
+        let carry = self.registers.f.carry as u8;
+        let a = self.registers.a;
+
+        let (temp, overflow1) = a.overflowing_sub(value);
+        let (result, overflow2) = temp.overflowing_sub(carry);
+
+        self.registers.f.zero = result == 0;
+        self.registers.f.subtract = true;
+        self.registers.f.carry = overflow1 || overflow2;
+        self.registers.f.half_carry = (a & 0xF) < (value & 0xF) + carry;
+
+        result
     }
 }
