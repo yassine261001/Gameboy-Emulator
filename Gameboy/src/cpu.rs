@@ -1,3 +1,5 @@
+#![allow(dead_code)]
+
 // Custom made CPU "Sharp LR35902" aka "SM83"
 
 // F-Register positions
@@ -14,6 +16,21 @@ pub struct CPU {
     bus: MemoryBus,         // memory goes through here
 }
 
+// memory bus
+struct MemoryBus {
+    memory: [u8; 0x10000],  // full 64KB address space
+}
+
+impl MemoryBus {
+    fn read_byte(&self, address: u16) -> u8 {
+        self.memory[address as usize]
+    }
+
+    fn write_byte(&mut self, address: u16, value: u8) {
+        self.memory[address as usize] = value;
+    }
+}
+
 // 8-bit registers
 pub struct Registers {
     a: u8,
@@ -21,12 +38,13 @@ pub struct Registers {
     c: u8,
     d: u8,
     e: u8,
-    f: u8,
+    f: FlagsRegister,
     h: u8,
     l: u8,
 }
 
 // flags register (lower 8 bits of AF => z, n, h, c)
+#[derive(Clone, Copy)]
 struct FlagsRegister {
     zero: bool,       // Bit 7, z
     subtract: bool,   // Bit 6, n
@@ -37,12 +55,12 @@ struct FlagsRegister {
 // combine and split registers
 impl Registers {
     fn get_af(&self) -> u16{
-        (self.a as u16) << 8 | self.f as u16
+        (self.a as u16) << 8 | u8::from(self.f) as u16
     }
 
     fn split_af(&mut self, value: u16) {
         self.a = ((value & 0xFF00) >> 8) as u8;
-        self.f = (value & 0xF0) as u8; // flag, lower 4 bits are always '0', used 0x0F0
+        self.f = FlagsRegister::from((value & 0xF0) as u8); // flag, lower 4 bits are always '0', used 0x0F0
     }
 
     fn get_bc(&self) -> u16 {
@@ -110,102 +128,48 @@ enum Instruction {
 }
 
 enum ArithmeticTarget {
-    A, B, C, D, E, H, L
+    A, B, C, D, E, H, L,
+    HL, // memory at address HL
+    D8, // n8: next byte after opcode
 }
 
 impl CPU {
     fn execute(&mut self, instruction: Instruction) {
         match instruction {
-            Instruction::ADD(target) => match target {
-                ArithmeticTarget::A => {
-                    let value = self.registers.a;
-                    let new_value = self.add(value);
-                    self.registers.a = new_value;
-                }
-
-                ArithmeticTarget::B => {
-                    let value = self.registers.b;
-                    let new_value = self.add(value);
-                    self.registers.a = new_value;
-                }
-
-                ArithmeticTarget::C => {
-                    let value = self.registers.c;
-                    let new_value = self.add(value);
-                    self.registers.a = new_value;
-                }
-
-                ArithmeticTarget::D => {
-                    let value = self.registers.d;
-                    let new_value = self.add(value);
-                    self.registers.a = new_value;
-                }
-
-                ArithmeticTarget::E => {
-                    let value = self.registers.e;
-                    let new_value = self.add(value);
-                    self.registers.a = new_value;
-                }
-
-                ArithmeticTarget::H => {
-                    let value = self.registers.h;
-                    let new_value = self.add(value);
-                    self.registers.a = new_value;
-                }
-
-                ArithmeticTarget::L => {
-                    let value = self.registers.l;
-                    let new_value = self.add(value);
-                    self.registers.a = new_value;
-                }
+            Instruction::ADD(target) => {
+                let value = self.read_target(target);
+                self.registers.a = self.add(value);
             },
 
-            Instruction::SUB(target) => match target {
-                ArithmeticTarget::A => {
-                    let value = self.registers.a;
-                    let new_value = self.subtract(value);
-                    self.registers.a = new_value;
-                }
-
-                ArithmeticTarget::B => {
-                    let value = self.registers.b;
-                    let new_value = self.subtract(value);
-                    self.registers.a = new_value;
-                }
-
-                ArithmeticTarget::C => {
-                    let value = self.registers.c;
-                    let new_value = self.subtract(value);
-                    self.registers.a = new_value;
-                }
-
-                ArithmeticTarget::D => {
-                    let value = self.registers.d;
-                    let new_value = self.subtract(value);
-                    self.registers.a = new_value;
-                }
-
-                ArithmeticTarget::E => {
-                    let value = self.registers.e;
-                    let new_value = self.subtract(value);
-                    self.registers.a = new_value;
-                }
-
-                ArithmeticTarget::H => {
-                    let value = self.registers.h;
-                    let new_value = self.subtract(value);
-                    self.registers.a = new_value;
-                }
-
-                ArithmeticTarget::L => {
-                    let value = self.registers.l;
-                    let new_value = self.subtract(value);
-                    self.registers.a = new_value;
-                }
+            Instruction::SUB(target) => {
+                let value = self.read_target(target);
+                self.registers.a = self.subtract(value);
             },
         }
     }
 
+    // read 8-bit value an instruction works with
+    fn read_target(&mut self, target: ArithmeticTarget) -> u8 {
+        match target {
+            ArithmeticTarget::A => self.registers.a,
+            ArithmeticTarget::B => self.registers.b,
+            ArithmeticTarget::C => self.registers.c,
+            ArithmeticTarget::D => self.registers.d,
+            ArithmeticTarget::E => self.registers.e,
+            ArithmeticTarget::H => self.registers.h,
+            ArithmeticTarget::L => self.registers.l,
+            ArithmeticTarget::HL => self.bus.read_byte(self.registers.get_hl()),
+            ArithmeticTarget::D8 => self.read_next_byte(),
+        }
+    }
+
+    fn read_next_byte(&mut self) -> u8 {
+        let byte = self.bus.read_byte(self.pc);
+        self.pc = self.pc.wrapping_add(1);
+        byte
+    }
+
+    // add instruction logic
     fn add(&mut self, value: u8) -> u8 {
         let (new_value, did_overflow) = self.registers.a.overflowing_add(value);
         self.registers.f.zero = new_value == 0;
@@ -215,6 +179,7 @@ impl CPU {
         new_value
     }
 
+    // subtract instruction logic
     fn subtract(&mut self, value: u8) -> u8 {
         let (new_value, did_overflow) = self.registers.a.overflowing_sub(value);
         self.registers.f.zero = new_value == 0;
