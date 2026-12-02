@@ -16,4 +16,10 @@ pub enum Instruction {
     CP(ArithmeticTarget),   // CP A, r8 | CP A, [HL] | CP A, n8
     DEC(ArithmeticTarget),  // DEC r8 | DEC [HL]
     INC(ArithmeticTarget),  // INC r8 | INC [HL]
+
+    // Bitwise logic instructions
+    AND(ArithmeticTarget),  // AND A, r8 | AND A, [HL] | AND A, n8
+    CPL(ArithmeticTarget),                  // complement accumulator, Bitwise NOT
+    OR(ArithmeticTarget),   // A OR r8 | A OR [HL] | A OR n8
+    XOR(ArithmeticTarget),  // A XOR r8 | A XOR [HL] | A XOR n8
 }

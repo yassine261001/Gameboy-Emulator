@@ -5,24 +5,24 @@ const HALF_CARRY_FLAG_BYTE_POSITION: u8 = 5;
 const CARRY_FLAG_BYTE_POSITION: u8 = 4;
 
 // 8-bit registers
-pub(crate) struct Registers {
-    pub(crate) a: u8,
-    pub(crate) b: u8,
-    pub(crate) c: u8,
-    pub(crate) d: u8,
-    pub(crate) e: u8,
-    pub(crate) f: FlagsRegister,
-    pub(crate) h: u8,
-    pub(crate) l: u8,
+pub struct Registers {
+    a: u8,
+    b: u8,
+    c: u8,
+    d: u8,
+    e: u8,
+    f: FlagsRegister,
+    h: u8,
+    l: u8,
 }
 
 // flags register (lower 8 bits of AF => z, n, h, c)
 #[derive(Clone, Copy)]
 pub(crate) struct FlagsRegister {
-    pub(crate) zero: bool,       // Bit 7, z
-    pub(crate) subtract: bool,   // Bit 6, n
-    pub(crate) half_carry: bool, // Bit 5, h
-    pub(crate) carry: bool,      // Bit 4, c
+    zero: bool,       // Bit 7, z
+    subtract: bool,   // Bit 6, n
+    half_carry: bool, // Bit 5, h
+    carry: bool,      // Bit 4, c
 }
 
 // combine and split registers

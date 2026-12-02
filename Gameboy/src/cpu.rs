@@ -14,6 +14,9 @@ pub struct CPU {
 // ----------------- Executing CPU instructions -----------------//
 
 impl CPU {
+
+    //----------------- 8-Bit arithmetic instructions -----------------//
+
     fn execute(&mut self, instruction: Instruction) {
         match instruction {
             Instruction::ADD(target) => {
@@ -52,6 +55,28 @@ impl CPU {
                 let result = self.inc(value);
                 self.write_target(target, result);
             }
+
+    //----------------- Bitwise Logic -----------------//
+            
+            Instruction::AND(target) => {
+                let value = self.read_target(target);
+                self.registers.a = self.and(value);
+            }
+
+            Instruction::CPL() => {
+                cpl();
+            }
+
+            Instruction::OR(target) => {
+                let value = self.read_target(target);
+                self.registers.a = self.or(value);
+            }
+
+            Instruction::XOR(target) => {
+                let value = self.read_target(target);
+                self.registers.a = self.xor(value);
+            }
+            
         }
     }
 
@@ -72,7 +97,7 @@ impl CPU {
         }
     }
 
-    // write 8-bit value back to target (neede for INC and DEC)
+    // write 8-bit value back to target (needed for INC and DEC)
     fn write_target(&mut self, target: ArithmeticTarget, value: u8) {
         match target {
             ArithmeticTarget::A => self.registers.a = value,
@@ -95,6 +120,8 @@ impl CPU {
 
 
 //----------------- Instruction logic -----------------//
+
+//----------------- 8-Bit Arithmetic -----------------//
 
     // ADD, add value to A
     fn add(&mut self, value: u8) -> u8 {
@@ -170,4 +197,33 @@ impl CPU {
         self.registers.f.half_carry = (value & 0xF) == 0xF;
         result
     }
+
+    //----------------- Bitwise Logic -----------------//
+
+    fn and(&mut self, value: u8) -> u8 {
+        let result = self.registers.a & value
+        self.registers.f.zero = result == 0;
+        self.registers.f.subtract = false;
+        
+    };
+
+    fn cpl() {
+        !self.registers.a
+        // set flags
+
+    };
+
+    fn or(&mut self, value: u8) -> u8 {
+        self.registers.a ||= value
+        // set flags
+        
+    };
+
+    fn xor(&mut self, value: u8) -> u8 {
+        self.regsisters.a ^= value
+        // set flags
+
+    };
+
+    //----------------- 16-Bit Arithmetic -----------------//
 }
