@@ -95,6 +95,12 @@ impl CPU {
                 self.write_target16(target, value.wrapping_add(1));
             }
 
+    //----------------- Load instructions -----------------//
+
+            Instruction::LD(src, dest) => {
+
+            }
+
         }
     }
 
@@ -110,8 +116,35 @@ impl CPU {
             Target8::E => self.registers.e,
             Target8::H => self.registers.h,
             Target8::L => self.registers.l,
-            Target8::HL => self.bus.read_byte(self.registers.get_hl()),
+
             Target8::N8 => self.read_next_byte(),
+
+            Target8::HL => self.bus.read_byte(self.registers.get_hl()),
+            Target8::DE => self.bus.read_byte(self.registers.get_de()),
+            Target8::BC => self.bus.read_byte(self.registers.get_bc()),
+
+            Target8::HighC => self.bus.read_byte(0xFF00 + self.registers.c as u16),
+            
+            Target8::HighN8 => {
+                let offset = self.read_next_byte() as u16;
+                self.bus.read_byte(0xFF00 + offset)
+            }
+            Target8::HLInc => {
+                let hl = self.registers.get_hl();
+                self.registers.split_hl(hl.wrapping_add(1));
+                self.bus.read_byte(hl)
+            }
+
+            Target8::HLDec => {
+                let hl = self.registers.get_hl();
+                self.registers.split_hl(hl.wrapping_sub(1));
+                self.bus.read_byte(hl)
+            }
+
+            Target8::N16 => { 
+                let address = self.read_next_byte16();
+                self.bus.read_byte(address)
+            }
         }
     }
 
@@ -125,8 +158,19 @@ impl CPU {
             Target8::E => self.registers.e = value,
             Target8::H => self.registers.h = value,
             Target8::L => self.registers.l = value,
-            Target8::HL => self.bus.write_byte(self.registers.get_hl(), value),
+            
             Target8::N8 => panic!("can't write to an immediate value"),
+
+            Target8::HL => self.bus.write_byte(self.registers.get_hl(), value),
+            Target8::DE => self.bus.write_byte(self.registers.get_de(), value),
+            Target8::BC => self.bus.write_byte(self.registers.get_bc(), value),
+
+            Target8::HighC => self.bus.write_byte(0xFF00 + self.registers.c as u16, value),
+
+            Target8::N16 => {
+                let address = self.read_next_byte16();
+                self.bus.write_byte(address, value);
+            }
         }
     }
 
@@ -156,9 +200,15 @@ impl CPU {
         byte
     }
 
-//------------------------------------------------------//    
-//----------------- Instruction logic -----------------//
-//----------------------------------------------------//
+    fn read_next_byte16(&mut self) -> u16 {
+        let low = self.read_next_byte() as u16;
+        let high = self.read_next_byte() as u16;
+        (high << 8) | low
+    }
+
+//-------------------------------------------------------------------------//    
+//----------------- Instruction logic / helper functions -----------------//
+//-----------------------------------------------------------------------//
 
 //----------------- 8-Bit Arithmetic -----------------//
 
@@ -286,9 +336,7 @@ impl CPU {
         result
     }
     
-
 //----------------- 16-Bit Arithmetic -----------------//
-
 
     fn add16(&mut self, value:u16) -> u16 {
         let hl = self.registers.get_hl();

@@ -1,9 +1,21 @@
 #[derive(Clone, Copy)]
 pub enum Target8 {
-    A, B, C, D, E, H, L, // r8, any 8 bit register
-    HL, // memory at address HL
-    N8, // n8: next byte after opcode
+    A, B, C, D, E, H, L,        // r8, any 8 bit register
+
+    N8,                         // n8: next byte after opcode
+    N16,                        // n16: next 2 bytes after opcode
+
+    HL,                         // memory at address HL -> [HL]
+    BC,                         // memory at address BC -> [BC]
+    DE,                         // memory at address DE -> [DE]
+    
+    HighC,                      // LDH [C]: address = 0xFF00 + C
+    HighN8,                     // LDH [n8]: address = 0xFF00 + n8
+    
+    HLInc,                      // [HL+]: memory at [HL], then HL += 1
+    HLDec,                      // [HL-]: memory at [HL], then HL -= 1
 }
+
 
 #[derive(Clone, Copy)]
 pub(crate) enum Target16 {
@@ -14,22 +26,25 @@ pub(crate) enum Target16 {
 pub enum Instruction {
 
     // 8-Bit arithmetic instructions
-    ADD(Target8),  // ADD A, r8 | ADD A, [HL] | ADD A, n8
-    SUB(Target8),  // SUB A, r8 | SUB A, [HL] | SUB A, n8
-    ADC(Target8),  // ADC A, r8 | ADC A, [HL] | ADC A, n8
-    SBC(Target8),  // SBC A, r8 | SBC A, [HL] | SBC A, n8
-    CP(Target8),   // CP A, r8 | CP A, [HL] | CP A, n8
-    DEC(Target8),  // DEC r8 | DEC [HL]
-    INC(Target8),  // INC r8 | INC [HL]
+    ADD(Target8),               // ADD A, r8 | ADD A, [HL] | ADD A, n8
+    SUB(Target8),               // SUB A, r8 | SUB A, [HL] | SUB A, n8
+    ADC(Target8),               // ADC A, r8 | ADC A, [HL] | ADC A, n8
+    SBC(Target8),               // SBC A, r8 | SBC A, [HL] | SBC A, n8
+    CP(Target8),                // CP A, r8 | CP A, [HL] | CP A, n8
+    DEC(Target8),               // DEC r8 | DEC [HL]
+    INC(Target8),               // INC r8 | INC [HL]
 
     // Bitwise logic instructions
-    AND(Target8),  // AND A, r8 | AND A, [HL] | AND A, n8
-    CPL(),                  // complement accumulator, Bitwise NOT
-    OR(Target8),   // A OR r8 | A OR [HL] | A OR n8
-    XOR(Target8),  // A XOR r8 | A XOR [HL] | A XOR n8
+    AND(Target8),               // AND A, r8 | AND A, [HL] | AND A, n8
+    CPL(),                      // Bitwise NOT
+    OR(Target8),                // A OR r8 | A OR [HL] | A OR n8
+    XOR(Target8),               // A XOR r8 | A XOR [HL] | A XOR n8
 
     // 16-Bit arithmetic instructions
-    ADD16(Target16), // ADD HL, r16
-    DEC16(Target16), // DEC r16
-    INC16(Target16), // INC r16
+    ADD16(Target16),            // ADD HL, r16
+    DEC16(Target16),            // DEC r16
+    INC16(Target16),            // INC r16
+
+    // Load instruction
+    LD(Target8, Target8),       // LD r8, r8 | LD r8, n8 | ...
 }
