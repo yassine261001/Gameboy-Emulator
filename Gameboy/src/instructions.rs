@@ -1,21 +1,18 @@
 #[derive(Clone, Copy)]
-pub enum Target8 {
-    A, B, C, D, E, H, L,        // r8, any 8 bit register
+pub(crate) enum Target8 {
+    A, B, C, D, E, H, L,   // 8-bit registers (their values)
+    N8,                    // the byte after the opcode
 
-    N8,                         // n8: next byte after opcode
-    N16,                        // n16: next 2 bytes after opcode
-
-    HL,                         // memory at address HL -> [HL]
-    BC,                         // memory at address BC -> [BC]
-    DE,                         // memory at address DE -> [DE]
-    
-    HighC,                      // LDH [C]: address = 0xFF00 + C
-    HighN8,                     // LDH [n8]: address = 0xFF00 + n8
-    
-    HLInc,                      // [HL+]: memory at [HL], then HL += 1
-    HLDec,                      // [HL-]: memory at [HL], then HL -= 1
+    // memory: the byte at that address is used, Mem goes through Memorybus
+    MemHL,                 // [HL]
+    MemBC,                 // [BC]
+    MemDE,                 // [DE]
+    MemHLInc,              // [HL+]
+    MemHLDec,              // [HL-]
+    MemN16,                // [n16] memory address at the next 2 bytes
+    MemHighC,              // [0xFF00 + C]
+    MemHighN8,             // [0xFF00 + n8]
 }
-
 
 #[derive(Clone, Copy)]
 pub(crate) enum Target16 {
@@ -47,4 +44,7 @@ pub enum Instruction {
 
     // Load instruction
     LD(Target8, Target8),       // LD r8, r8 | LD r8, n8 | ...
+    LD16(Target16),   // LD n16, r16, load 16bit num into BC, DE, HL or SP
+    LDN16SP,                    // LD [n16], SP
+    LDSPHL,           // LD SP, HL
 }
