@@ -36,20 +36,20 @@ impl Registers {
         self.f = FlagsRegister::from((value & 0xF0) as u8); // flag, lower 4 bits are always '0', used 0x0F0
     }
 
-    fn get_bc(&self) -> u16 {
+    pub(crate) fn get_bc(&self) -> u16 {
         (self.b as u16) << 8 | self.c as u16
     }
 
-    fn split_bc(&mut self, value: u16) {
+    pub(crate) fn split_bc(&mut self, value: u16) {
         self.b = ((value & 0xFF00) >> 8) as u8;
         self.c = (value & 0x00FF) as u8;
     }
 
-    fn get_de(&self) -> u16 {
+    pub(crate) fn get_de(&self) -> u16 {
         (self.d as u16) << 8 | self.e as u16
     }
 
-    fn split_de(&mut self, value: u16) {
+    pub(crate) fn split_de(&mut self, value: u16) {
         self.d = ((value & 0xFF00) >> 8) as u8;
         self.e = (value & 0x00FF) as u8;
     }
@@ -58,7 +58,7 @@ impl Registers {
         (self.h as u16) << 8 | self.l as u16
     }
 
-    fn split_hl(&mut self, value: u16) {
+    pub(crate) fn split_hl(&mut self, value: u16) {
         self.h = ((value & 0xFF00) >> 8) as u8;
         self.l = (value & 0x00FF) as u8;
     }

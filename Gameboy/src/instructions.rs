@@ -1,25 +1,35 @@
 #[derive(Clone, Copy)]
-pub enum ArithmeticTarget {
+pub enum Target8 {
     A, B, C, D, E, H, L, // r8, any 8 bit register
     HL, // memory at address HL
     N8, // n8: next byte after opcode
+}
+
+#[derive(Clone, Copy)]
+pub(crate) enum Target16 {
+    BC, DE, HL, SP,
 }
 
 // CPU SM83 instruction set
 pub enum Instruction {
 
     // 8-Bit arithmetic instructions
-    ADD(ArithmeticTarget),  // ADD A, r8 | ADD A, [HL] | ADD A, n8
-    SUB(ArithmeticTarget),  // SUB A, r8 | SUB A, [HL] | SUB A, n8
-    ADC(ArithmeticTarget),  // ADC A, r8 | ADC A, [HL] | ADC A, n8
-    SBC(ArithmeticTarget),  // SBC A, r8 | SBC A, [HL] | SBC A, n8
-    CP(ArithmeticTarget),   // CP A, r8 | CP A, [HL] | CP A, n8
-    DEC(ArithmeticTarget),  // DEC r8 | DEC [HL]
-    INC(ArithmeticTarget),  // INC r8 | INC [HL]
+    ADD(Target8),  // ADD A, r8 | ADD A, [HL] | ADD A, n8
+    SUB(Target8),  // SUB A, r8 | SUB A, [HL] | SUB A, n8
+    ADC(Target8),  // ADC A, r8 | ADC A, [HL] | ADC A, n8
+    SBC(Target8),  // SBC A, r8 | SBC A, [HL] | SBC A, n8
+    CP(Target8),   // CP A, r8 | CP A, [HL] | CP A, n8
+    DEC(Target8),  // DEC r8 | DEC [HL]
+    INC(Target8),  // INC r8 | INC [HL]
 
     // Bitwise logic instructions
-    AND(ArithmeticTarget),  // AND A, r8 | AND A, [HL] | AND A, n8
+    AND(Target8),  // AND A, r8 | AND A, [HL] | AND A, n8
     CPL(),                  // complement accumulator, Bitwise NOT
-    OR(ArithmeticTarget),   // A OR r8 | A OR [HL] | A OR n8
-    XOR(ArithmeticTarget),  // A XOR r8 | A XOR [HL] | A XOR n8
+    OR(Target8),   // A OR r8 | A OR [HL] | A OR n8
+    XOR(Target8),  // A XOR r8 | A XOR [HL] | A XOR n8
+
+    // 16-Bit arithmetic instructions
+    ADD16(Target16), // ADD HL, r16
+    DEC16(Target16), // DEC r16
+    INC16(Target16), // INC r16
 }

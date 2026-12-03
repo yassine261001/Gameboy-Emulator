@@ -1,6 +1,6 @@
 use crate::registers::Registers;
 use crate::bus::MemoryBus;
-use crate::instructions::{ArithmeticTarget, Instruction};
+use crate::instructions::{Target8, Target16, Instruction};
 
 // Custom made CPU "Sharp LR35902" aka "SM83"
 // CPU
@@ -77,38 +77,76 @@ impl CPU {
                 self.registers.a = self.xor(value);
             }
             
+    //----------------- 16-Bit arithmetic instructions -----------------//
+
+            Instruction::ADD16(target) => {
+                let value = self.read_target16(target);
+                let result = self.add16(value);
+                self.registers.split_hl(result); // result always into HL
+            }
+
+            Instruction::DEC16(target) => {
+                let value = self.read_target16(target);
+                self.write_target16(target, value.wrapping_sub(1));
+            }
+
+            Instruction::INC16(target) => {
+                let value = self.read_target16(target);
+                self.write_target16(target, value.wrapping_add(1));
+            }
+
         }
     }
 
 // ----------------- Read and Write Register values -----------------//
 
-    // read 8-bit value an instruction works with
-    fn read_target(&mut self, target: ArithmeticTarget) -> u8 {
+    // read 8-bit value from register
+    fn read_target(&mut self, target: Target8) -> u8 {
         match target {
-            ArithmeticTarget::A => self.registers.a,
-            ArithmeticTarget::B => self.registers.b,
-            ArithmeticTarget::C => self.registers.c,
-            ArithmeticTarget::D => self.registers.d,
-            ArithmeticTarget::E => self.registers.e,
-            ArithmeticTarget::H => self.registers.h,
-            ArithmeticTarget::L => self.registers.l,
-            ArithmeticTarget::HL => self.bus.read_byte(self.registers.get_hl()),
-            ArithmeticTarget::N8 => self.read_next_byte(),
+            Target8::A => self.registers.a,
+            Target8::B => self.registers.b,
+            Target8::C => self.registers.c,
+            Target8::D => self.registers.d,
+            Target8::E => self.registers.e,
+            Target8::H => self.registers.h,
+            Target8::L => self.registers.l,
+            Target8::HL => self.bus.read_byte(self.registers.get_hl()),
+            Target8::N8 => self.read_next_byte(),
         }
     }
 
-    // write 8-bit value back to target (needed for INC and DEC)
-    fn write_target(&mut self, target: ArithmeticTarget, value: u8) {
+    // write 8-bit value back to target register (needed for INC and DEC)
+    fn write_target(&mut self, target: Target8, value: u8) {
         match target {
-            ArithmeticTarget::A => self.registers.a = value,
-            ArithmeticTarget::B => self.registers.b = value,
-            ArithmeticTarget::C => self.registers.c = value,
-            ArithmeticTarget::D => self.registers.d = value,
-            ArithmeticTarget::E => self.registers.e = value,
-            ArithmeticTarget::H => self.registers.h = value,
-            ArithmeticTarget::L => self.registers.l = value,
-            ArithmeticTarget::HL => self.bus.write_byte(self.registers.get_hl(), value),
-            ArithmeticTarget::N8 => panic!("can't write to an immediate value"),
+            Target8::A => self.registers.a = value,
+            Target8::B => self.registers.b = value,
+            Target8::C => self.registers.c = value,
+            Target8::D => self.registers.d = value,
+            Target8::E => self.registers.e = value,
+            Target8::H => self.registers.h = value,
+            Target8::L => self.registers.l = value,
+            Target8::HL => self.bus.write_byte(self.registers.get_hl(), value),
+            Target8::N8 => panic!("can't write to an immediate value"),
+        }
+    }
+
+    // read 16-bit value an instruction works with (pair)
+    fn read_target16(&mut self, target: Target16) -> u16 {
+        match target {
+            Target16::BC => self.registers.get_bc(),
+            Target16::DE => self.registers.get_de(),
+            Target16::HL => self.registers.get_hl(),
+            Target16::SP => self.sp, // plain u16
+        }
+    }
+
+    // write 16-bit register
+    fn write_target16(&mut self, target: Target16, value: u16) {
+        match target {
+            Target16::BC => self.registers.split_bc(value),
+            Target16::DE => self.registers.split_de(value),
+            Target16::HL => self.registers.split_hl(value),
+            Target16::SP => self.sp = value,
         }
     }
 
@@ -118,7 +156,9 @@ impl CPU {
         byte
     }
 
+//------------------------------------------------------//    
 //----------------- Instruction logic -----------------//
+//----------------------------------------------------//
 
 //----------------- 8-Bit Arithmetic -----------------//
 
@@ -205,7 +245,7 @@ impl CPU {
         result
     }
 
-    //----------------- Bitwise Logic -----------------//
+//------------------- Bitwise Logic -------------------//
 
     fn and(&mut self, value: u8) -> u8 {
         let result = self.registers.a & value;
@@ -235,7 +275,7 @@ impl CPU {
         result
     }
 
-    fn xor(&mut self, value: u8) -> u8{
+    fn xor(&mut self, value: u8) -> u8 {
         let result = self.registers.a ^ value;
         
         self.registers.f.zero = result == 0;
@@ -245,6 +285,20 @@ impl CPU {
 
         result
     }
+    
 
-    //----------------- 16-Bit Arithmetic -----------------//
+//----------------- 16-Bit Arithmetic -----------------//
+
+
+    fn add16(&mut self, value:u16) -> u16 {
+        let hl = self.registers.get_hl();
+        let (result, did_overflow) = hl.overflowing_add(value);
+
+        self.registers.f.subtract = false;
+        self.registers.f.half_carry = (hl & 0x0FFF) + (value & 0x0FFF) > 0x0FFF;
+        self.registers.f.carry = did_overflow;
+                                               
+        result
+    }
+
 }
