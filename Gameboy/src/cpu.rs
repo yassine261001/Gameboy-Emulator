@@ -200,14 +200,14 @@ impl CPU {
 
     //----------------- Bitwise Logic -----------------//
 
-    fn and(&mut self, value: u8) -> u8 {
-        let result = self.registers.a & value
+    fn and(&mut self, value: u8) {
+        let result = self.registers.a & value;
         self.registers.f.zero = result == 0;
         self.registers.f.subtract = false;
         
     };
 
-    fn cpl() {
+    fn cpl(&mut self) {
         !self.registers.a
         // set flags
 

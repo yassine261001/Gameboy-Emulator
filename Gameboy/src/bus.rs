@@ -3,7 +3,7 @@ pub(crate) struct MemoryBus {
     memory: [u8; 0x10000],  // full 64KB address space
 }
 
-mpl MemoryBus {
+impl MemoryBus {
     pub fn read_byte(&self, address: u16) -> u8 {
         self.memory[address as usize]
     }

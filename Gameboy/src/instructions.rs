@@ -19,7 +19,7 @@ pub enum Instruction {
 
     // Bitwise logic instructions
     AND(ArithmeticTarget),  // AND A, r8 | AND A, [HL] | AND A, n8
-    CPL(ArithmeticTarget),                  // complement accumulator, Bitwise NOT
+    CPL(),                  // complement accumulator, Bitwise NOT
     OR(ArithmeticTarget),   // A OR r8 | A OR [HL] | A OR n8
     XOR(ArithmeticTarget),  // A XOR r8 | A XOR [HL] | A XOR n8
 }
