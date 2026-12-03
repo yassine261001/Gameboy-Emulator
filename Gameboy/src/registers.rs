@@ -19,10 +19,10 @@ pub(crate) struct Registers {
 // flags register (lower 8 bits of AF => z, n, h, c)
 #[derive(Clone, Copy)]
 pub(crate) struct FlagsRegister {
-    zero: bool,       // Bit 7, z
-    subtract: bool,   // Bit 6, n
-    half_carry: bool, // Bit 5, h
-    carry: bool,      // Bit 4, c
+    pub(crate) zero: bool,       // Bit 7, z
+    pub(crate) subtract: bool,   // Bit 6, n
+    pub(crate) half_carry: bool, // Bit 5, h
+    pub(crate) carry: bool,      // Bit 4, c
 }
 
 // combine and split registers

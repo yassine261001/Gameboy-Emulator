@@ -64,7 +64,7 @@ impl CPU {
             }
 
             Instruction::CPL() => {
-                cpl();
+                self.cpl();
             }
 
             Instruction::OR(target) => {
@@ -118,7 +118,6 @@ impl CPU {
         byte
     }
 
-
 //----------------- Instruction logic -----------------//
 
 //----------------- 8-Bit Arithmetic -----------------//
@@ -126,20 +125,24 @@ impl CPU {
     // ADD, add value to A
     fn add(&mut self, value: u8) -> u8 {
         let (new_value, did_overflow) = self.registers.a.overflowing_add(value);
+
         self.registers.f.zero = new_value == 0;
         self.registers.f.subtract = false;
         self.registers.f.carry = did_overflow;
         self.registers.f.half_carry = (self.registers.a & 0xF) + (value & 0xF) > 0xF;
+
         new_value
     }
 
     // SUB, subtract value from A
     fn sub(&mut self, value: u8) -> u8 {
         let (new_value, did_overflow) = self.registers.a.overflowing_sub(value);
+
         self.registers.f.zero = new_value == 0;
         self.registers.f.subtract = true;
         self.registers.f.carry = did_overflow;
         self.registers.f.half_carry = (self.registers.a & 0xF) < (value & 0xF);
+
         new_value
     }
 
@@ -183,47 +186,65 @@ impl CPU {
     // DEC, decrements the value by 1
     fn dec(&mut self, value: u8) -> u8 {
         let result = value.wrapping_sub(1);
+
         self.registers.f.zero = result == 0;
         self.registers.f.subtract = true;
         self.registers.f.half_carry = (value & 0xF) == 0x0;
+
         result
     }
 
     // INC, increments the value by 1
     fn inc(&mut self, value: u8) -> u8 {
         let result = value.wrapping_add(1);
+
         self.registers.f.zero = result == 0;
         self.registers.f.subtract = false;
         self.registers.f.half_carry = (value & 0xF) == 0xF;
+
         result
     }
 
     //----------------- Bitwise Logic -----------------//
 
-    fn and(&mut self, value: u8) {
+    fn and(&mut self, value: u8) -> u8 {
         let result = self.registers.a & value;
+
         self.registers.f.zero = result == 0;
         self.registers.f.subtract = false;
-        
-    };
+        self.registers.f.half_carry = true;
+        self.registers.f.carry = false;
+
+        result
+    }
 
     fn cpl(&mut self) {
-        !self.registers.a
-        // set flags
-
-    };
+        self.registers.a = !self.registers.a;
+        self.registers.f.subtract = true;
+        self.registers.f.half_carry = true;
+    }
 
     fn or(&mut self, value: u8) -> u8 {
-        self.registers.a ||= value
-        // set flags
+        let result= self.registers.a | value;
         
-    };
+        self.registers.f.zero = result == 0;
+        self.registers.f.subtract = false;
+        self.registers.f.half_carry = false;
+        self.registers.f.carry = false;
+        
+        result
+    }
 
-    fn xor(&mut self, value: u8) -> u8 {
-        self.regsisters.a ^= value
-        // set flags
+    fn xor(&mut self, value: u8) -> u8{
+        let result = self.registers.a ^ value;
+        
+        self.registers.f.zero = result == 0;
+        self.registers.f.subtract = false;
+        self.registers.f.half_carry = false;
+        self.registers.f.carry = false;
 
-    };
+        result
+    }
 
     //----------------- 16-Bit Arithmetic -----------------//
 }
