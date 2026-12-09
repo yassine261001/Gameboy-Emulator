@@ -16,7 +16,12 @@ pub(crate) enum Target8 {
 
 #[derive(Clone, Copy)]
 pub(crate) enum Target16 {
-    BC, DE, HL, SP,
+    BC, DE, HL, SP
+}
+
+#[derive(Clone, Copy)]
+pub(crate) enum StackTarget {
+    AF, BC, DE, HL,
 }
 
 // CPU SM83 instruction set
@@ -47,4 +52,8 @@ pub enum Instruction {
     LD16(Target16),   // LD n16, r16, load 16bit num into BC, DE, HL or SP
     LDN16SP,                    // LD [n16], SP
     LDSPHL,           // LD SP, HL
+
+    // Stack Manipulation    
+    PUSH(StackTarget),  // PUSH r16 | PUSH AF
+    POP(StackTarget),   // POP r16 | POP AF
 }

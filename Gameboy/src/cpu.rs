@@ -1,6 +1,6 @@
 use crate::registers::Registers;
 use crate::bus::MemoryBus;
-use crate::instructions::{Target8, Target16, Instruction};
+use crate::instructions::{Instruction, StackTarget, Target8, Target16};
 
 // Custom made CPU "Sharp LR35902" aka "SM83"
 // CPU
@@ -119,6 +119,19 @@ impl CPU {
             Instruction::LDSPHL => {
                 self.sp = self.registers.get_hl();
             }
+
+    //----------------- Stack Manipulation -----------------//
+
+            Instruction::PUSH(target) => {
+                let value = self.read_stack_target(target);
+                self.push(value);
+            }
+
+            Instruction::POP(target) => {
+                let value = self.pop();
+                self.write_stack_target(target, value);
+            }
+
         }
     }
 
@@ -215,7 +228,7 @@ impl CPU {
             Target16::BC => self.registers.get_bc(),
             Target16::DE => self.registers.get_de(),
             Target16::HL => self.registers.get_hl(),
-            Target16::SP => self.sp, // plain u16
+            Target16::SP => self.sp,
         }
     }
 
@@ -241,6 +254,26 @@ impl CPU {
         let low = self.read_next_byte() as u16;
         let high = self.read_next_byte() as u16;
         (high << 8) | low
+    }
+
+    // pick register pair (for push/pop)
+    fn read_stack_target(&self, target: StackTarget) -> u16 {
+        match target {
+            StackTarget::AF => self.registers.get_af(),
+            StackTarget::BC => self.registers.get_bc(),
+            StackTarget::DE => self.registers.get_de(),
+            StackTarget::HL => self.registers.get_hl(),
+        }
+    }
+
+    // write register pair (for push/pop)
+    fn write_stack_target(&mut self, target: StackTarget, value: u16) {
+        match target {
+            StackTarget::AF => self.registers.split_af(value),
+            StackTarget::BC => self.registers.split_bc(value),
+            StackTarget::DE => self.registers.split_de(value),
+            StackTarget::HL => self.registers.split_hl(value),
+        }
     }
 
 //-------------------------------------------------------------------------//    
@@ -390,4 +423,45 @@ impl CPU {
                                                
         result
     }
+
+//----------------- Stack Manipulation -----------------//
+
+    // push 16-bit value on the stack
+    fn push(&mut self, value: u16) {
+        let high: u8 = ((value & 0xFF00) >> 8) as u8;
+        let low: u8 = (value & 0x00FF) as u8;
+    
+        // DEC SP
+        self.sp = self.sp.wrapping_sub(1);
+
+        // LD [SP], A | B | D | H
+        self.bus.write_byte(self.sp, high);
+
+        // DEC SP
+        self.sp = self.sp.wrapping_sub(1);
+
+        // LD [SP], F | C | E | L
+        self.bus.write_byte(self.sp, low);
+    }
+
+    // take 16-bit value off the stack
+    fn pop(&mut self) -> u16 {
+
+        // F| C | E | L
+        let low = self.bus.read_byte(self.sp) as u16;
+
+        // INC SP
+        self.sp = self.sp.wrapping_add(1);
+
+        // A | B | D | H
+        let high = self.bus.read_byte(self.sp) as u16;
+        
+        // INC SP
+        self.sp = self.sp.wrapping_add(1);
+
+        // glue back to 16-bit, use it as argument for "write_stack_target()"
+        (high << 8) | low
+
+    }
+
 }

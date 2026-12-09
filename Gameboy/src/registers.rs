@@ -27,11 +27,11 @@ pub(crate) struct FlagsRegister {
 
 // combine and split registers
 impl Registers {
-    fn get_af(&self) -> u16{
+    pub(crate) fn get_af(&self) -> u16{
         (self.a as u16) << 8 | u8::from(self.f) as u16
     }
 
-    fn split_af(&mut self, value: u16) {
+    pub(crate) fn split_af(&mut self, value: u16) {
         self.a = ((value & 0xFF00) >> 8) as u8;
         self.f = FlagsRegister::from((value & 0xF0) as u8); // flag, lower 4 bits are always '0', used 0x0F0
     }
