@@ -1,6 +1,6 @@
 use crate::registers::Registers;
 use crate::bus::MemoryBus;
-use crate::instructions::{Instruction, StackTarget, Target8, Target16};
+use crate::instructions::{Condition, Instruction, StackTarget, Target8, Target16};
 
 // Custom made CPU "Sharp LR35902" aka "SM83"
 // CPU
@@ -9,6 +9,7 @@ pub struct CPU {
     pc: u16,                // program counter
     sp: u16,                // stack pointer
     bus: MemoryBus,         // memory goes through here
+    ime: bool,              // interrupt master enable
 }
 
 // ----------------- Executing CPU instructions -----------------//
@@ -63,7 +64,7 @@ impl CPU {
                 self.registers.a = self.and(value);
             }
 
-            Instruction::CPL() => {
+            Instruction::CPL => {
                 self.cpl();
             }
 
@@ -132,6 +133,49 @@ impl CPU {
                 self.write_stack_target(target, value);
             }
 
+    //----------------- Jump instructions / Subroutine -----------------//
+
+            Instruction::JP(condition) => {
+                let address = self.read_next_byte16();
+                let should_jump = self.read_condition_flag(condition);
+
+                if should_jump {
+                    self.pc = address;
+                }
+            }
+
+            Instruction::JPHL => {
+                let value = self.registers.get_hl();
+                self.pc = value;
+            }
+
+            Instruction::JR(condition) => {
+                let address = self.read_next_byte() as i8;
+                let should_jump = self.read_condition_flag(condition);
+                
+                if should_jump {
+                    self.pc = self.pc.wrapping_add_signed(address as i16);
+                }
+            }
+
+            Instruction::CALL(condition) => {
+                let address = self.read_next_byte16();
+                let should_call = self.read_condition_flag(condition);
+
+                if should_call {
+                    self.push(self.pc);
+                    self.pc = address;
+                }
+            }
+
+            Instruction::RET(condition) => {
+                let should_return = self.read_condition_flag(condition);
+
+                if should_return {
+                    let address = self.pop();
+                    self.pc = address;
+                }
+            }
         }
     }
 
@@ -273,6 +317,16 @@ impl CPU {
             StackTarget::BC => self.registers.split_bc(value),
             StackTarget::DE => self.registers.split_de(value),
             StackTarget::HL => self.registers.split_hl(value),
+        }
+    }
+
+    fn read_condition_flag(&self, condition: Condition) -> bool {
+        match condition {
+            Condition::Z => self.registers.f.zero,
+            Condition::NZ => !self.registers.f.zero,
+            Condition::C => self.registers.f.carry,
+            Condition::NC => !self.registers.f.carry,
+            Condition::Always => true,
         }
     }
 
